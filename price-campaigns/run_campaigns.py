@@ -28,7 +28,10 @@ STORE_DOMAIN = os.environ["SHOPIFY_STORE_DOMAIN"]
 CLIENT_ID = os.environ["SHOPIFY_CLIENT_ID"]
 CLIENT_SECRET = os.environ["SHOPIFY_CLIENT_SECRET"]
 SHEET_CSV_URL = os.environ["SHEET_CSV_URL"]
-API_VERSION = "2025-01"
+# Wersja API Shopify. Shopify wycofuje wersje po ok. 12 miesiacach (2025-01 juz nie jest
+# obslugiwana), wiec trzeba ja aktualizowac raz na kilka miesiecy. Mozna ja zmienic bez
+# edycji kodu, ustawiajac zmienna srodowiskowa SHOPIFY_API_VERSION.
+API_VERSION = os.environ.get("SHOPIFY_API_VERSION", "2026-10")
 
 GRAPHQL_URL = f"https://{STORE_DOMAIN}/admin/api/{API_VERSION}/graphql.json"
 TOKEN_URL = f"https://{STORE_DOMAIN}/admin/oauth/access_token"
@@ -41,6 +44,10 @@ META_ACTIVE_CAMPAIGN = "active_campaign_name"
 META_CAMPAIGN_PRICE = "campaign_price"  # cena ustawiona przez skrypt - pozwala wykryc reczna zmiane ceny
 
 _access_token = None
+_version_warned = False
+# Pamiec podreczna w obrebie jednego uruchomienia: ten sam produkt/kolekcja
+# wystepujacy w kilku kampaniach jest pobierany ze Shopify tylko raz.
+_target_cache = {}
 
 
 def get_access_token():
@@ -70,7 +77,7 @@ def get_access_token():
     resp.raise_for_status()
     print(f"[DIAG] Token scope przyznany: {body.get('scope')}, wygasa za (s): {body.get('expires_in')}")
     _access_token = body["access_token"]
-    print(f"[DIAG] Token (pierwsze 6 znakow): {_access_token[:6]}...")
+    # Uwaga: repozytorium jest publiczne, wiec logi tez. Nie wypisujemy zadnej czesci tokena.
     return _access_token
 
 
@@ -78,7 +85,7 @@ def graphql(query, variables=None):
     """Wysyla zapytanie do Shopify. Przy chwilowych bledach (503, 502, 504, 500,
     429, utrata polaczenia, throttling) ponawia probe kilka razy z rosnaca przerwa,
     zeby jednorazowa awaria po stronie Shopify nie przewracala calego uruchomienia."""
-    global _access_token
+    global _access_token, _version_warned
     max_attempts = 5
     token_refreshed = False
     for attempt in range(1, max_attempts + 1):
@@ -118,6 +125,11 @@ def graphql(query, variables=None):
         if resp.status_code != 200:
             print(f"[DIAG] GraphQL status: {resp.status_code}, body: {resp.text[:500]}")
         resp.raise_for_status()
+        served_version = resp.headers.get("X-Shopify-API-Version")
+        if served_version and served_version != API_VERSION and not _version_warned:
+            # Shopify obsluzyl zapytanie inna wersja niz zadana (wersja wycofana).
+            print(f"[UWAGA] Zadana wersja API: {API_VERSION}, Shopify uzyl: {served_version}. Zaktualizuj API_VERSION.")
+            _version_warned = True
         data = resp.json()
         if "errors" in data:
             retryable_codes = ("THROTTLED", "INTERNAL_SERVER_ERROR", "SERVICE_UNAVAILABLE", "TIMEOUT")
@@ -133,10 +145,37 @@ def graphql(query, variables=None):
             raise RuntimeError(f"GraphQL error: {data['errors']}")
         return data["data"]
 
+def fetch_sheet_csv():
+    """Pobiera arkusz z Google. Przy chwilowych bledach (5xx, 429, utrata polaczenia,
+    pusta odpowiedz albo strona HTML zamiast CSV) ponawia probe z rosnaca przerwa.
+    Jesli sie nie uda, rzuca wyjatek - NIE zwraca pustej listy, bo pusty arkusz
+    zostalby potraktowany jak 'brak kampanii' i skonczylby trwajace promocje."""
+    max_attempts = 5
+    for attempt in range(1, max_attempts + 1):
+        problem = None
+        try:
+            resp = requests.get(SHEET_CSV_URL, timeout=30)
+            if resp.status_code in (429, 500, 502, 503, 504):
+                problem = f"status {resp.status_code}"
+            else:
+                resp.raise_for_status()
+                text = resp.text
+                if "Nazwa kampanii" not in text.split("\n", 1)[0]:
+                    problem = "odpowiedz nie wyglada jak arkusz CSV (brak naglowka)"
+                else:
+                    return text
+        except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
+            problem = f"blad polaczenia ({e})"
+        if attempt == max_attempts:
+            raise RuntimeError(f"Nie udalo sie pobrac arkusza po {max_attempts} probach: {problem}")
+        wait = 2 ** attempt
+        print(f"[RETRY] Arkusz Google: {problem}, proba {attempt}/{max_attempts}, czekam {wait}s")
+        time.sleep(wait)
+
+
 def fetch_campaigns():
-    resp = requests.get(SHEET_CSV_URL, timeout=30)
-    resp.raise_for_status()
-    reader = csv.DictReader(io.StringIO(resp.text))
+    csv_text = fetch_sheet_csv().lstrip("\ufeff")
+    reader = csv.DictReader(io.StringIO(csv_text))
     campaigns = []
     for row in reader:
         name = (row.get("Nazwa kampanii") or "").strip()
@@ -207,7 +246,7 @@ def parse_pl_datetime(text):
 
 PRODUCT_QUERY = """
 query getProduct($handle: String!) {
-  productByHandle(handle: $handle) {
+  productByIdentifier(identifier: {handle: $handle}) {
     id
     handle
     variants(first: 100) {
@@ -229,7 +268,7 @@ query getProduct($handle: String!) {
 
 COLLECTION_QUERY = """
 query getCollection($handle: String!, $cursor: String) {
-  collectionByHandle(handle: $handle) {
+  collectionByIdentifier(identifier: {handle: $handle}) {
     id
     products(first: 100, after: $cursor) {
       pageInfo { hasNextPage endCursor }
@@ -266,14 +305,23 @@ def variant_metafields_dict(node):
 
 
 def resolve_target(target_type, target_raw):
-    """Zwraca liste wariantow: [{variant_id, price, compare_at_price, metafields}]"""
+    """Zwraca liste wariantow: [{variant_id, price, compare_at_price, metafields}].
+    Wynik jest zapamietywany w obrebie uruchomienia (ten sam cel w kilku kampaniach
+    = jedno zapytanie do Shopify)."""
+    key = (target_type.strip().lower(), target_raw.strip())
+    if key not in _target_cache:
+        _target_cache[key] = _resolve_target_uncached(target_type, target_raw)
+    return _target_cache[key]
+
+
+def _resolve_target_uncached(target_type, target_raw):
     variants = []
     if target_type.lower() == "kolekcja":
         handle = target_raw.strip()
         cursor = None
         while True:
             data = graphql(COLLECTION_QUERY, {"handle": handle, "cursor": cursor})
-            coll = data.get("collectionByHandle")
+            coll = data.get("collectionByIdentifier")
             if not coll:
                 print(f"[UWAGA] Nie znaleziono kolekcji o handle '{handle}'")
                 return []
@@ -303,7 +351,7 @@ def resolve_target(target_type, target_raw):
                 handle, variant_title = entry.strip(), None
 
             data = graphql(PRODUCT_QUERY, {"handle": handle})
-            product = data.get("productByHandle")
+            product = data.get("productByIdentifier")
             if not product:
                 print(f"[UWAGA] Nie znaleziono produktu o handle '{handle}'")
                 continue
