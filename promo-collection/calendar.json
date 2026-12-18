@@ -1,0 +1,31 @@
+{
+  "_opis": "Kalendarz akcji 2027 dla kolekcji PROMOTIONS (menu PROMOCJE). Daty w czasie polskim. W czasie akcji w kolekcji sa produkty z akcji; poza akcjami - produkty z kolekcji 'fallback' (Outlet) i 'always' (np. zestawy kosmetykow her flow, gdy beda). Poza kalendarzem celowo: prezenty od progu kwotowego (nr 2, 28, 29) i Early Access (nr 18, 23) - to nie sa promocje dla wszystkich.",
+  "collection_handle": "promotions",
+  "fallback_collections": ["outlet"],
+  "always_collections": [],
+  "events": [
+    {"nr": 1,  "name": "Dni extendMe! -25%",            "start": "11.01.2027 00:01", "end": "14.01.2027 23:59", "collections": ["extendme-hair"]},
+    {"nr": 3,  "name": "Akcesoria 2+2",                 "start": "18.01.2027 00:01", "end": "24.01.2027 23:59", "collections": ["promo-extensions-accessories"]},
+    {"nr": 4,  "name": "Dni Tape-in -15%",              "start": "08.02.2027 00:01", "end": "11.02.2027 23:59", "collections": ["promo-her-flow-tapes"]},
+    {"nr": 5,  "name": "careMe! -40%",                  "start": "15.02.2027 00:01", "end": "28.02.2027 23:59", "products": ["careme-moisturising-conditioner", "tip-serum"]},
+    {"nr": 6,  "name": "Dni Keratyny 3+1",              "start": "01.03.2027 00:01", "end": "04.03.2027 23:59", "collections": ["her-flow-keratin"]},
+    {"nr": 7,  "name": "Dni extendMe! -25%",            "start": "06.04.2027 00:01", "end": "09.04.2027 23:59", "collections": ["extendme-hair"]},
+    {"nr": 8,  "name": "careMe! -40%",                  "start": "12.04.2027 00:01", "end": "18.04.2027 23:59", "products": ["careme-moisturising-conditioner", "tip-serum"]},
+    {"nr": 9,  "name": "Dni Weft -20%",                 "start": "19.04.2027 00:01", "end": "22.04.2027 23:59", "collections": ["her-flow-wefts"]},
+    {"nr": 10, "name": "Akcesoria 2+2",                 "start": "10.05.2027 00:01", "end": "16.05.2027 23:59", "collections": ["promo-extensions-accessories"]},
+    {"nr": 11, "name": "Dni extendMe! -25%",            "start": "17.05.2027 00:01", "end": "20.05.2027 23:59", "collections": ["extendme-hair"]},
+    {"nr": 12, "name": "Dni Tape-in -20%",              "start": "07.06.2027 00:01", "end": "10.06.2027 23:59", "collections": ["promo-her-flow-tapes"]},
+    {"nr": 13, "name": "careMe! -40%",                  "start": "14.06.2027 00:01", "end": "27.06.2027 23:59", "products": ["careme-moisturising-conditioner", "tip-serum"]},
+    {"nr": 14, "name": "Dni extendMe! -25%",            "start": "12.07.2027 00:01", "end": "15.07.2027 23:59", "collections": ["extendme-hair"]},
+    {"nr": 15, "name": "Rutyna her flow: maska za 1 zl","start": "26.07.2027 00:01", "end": "01.08.2027 23:59", "pending": "dopisac produkty (Her Shampoo, Her Conditioner, Her Mask), gdy Domi doda kosmetyki"},
+    {"nr": 16, "name": "Dni Salonu 3+1",                "start": "09.08.2027 00:01", "end": "12.08.2027 23:59", "collections": ["her-flow-keratin"]},
+    {"nr": 17, "name": "careMe! -40%",                  "start": "16.08.2027 00:01", "end": "29.08.2027 23:59", "products": ["careme-moisturising-conditioner", "tip-serum"]},
+    {"nr": 19, "name": "Dzien Fryzjera -20%",           "start": "13.09.2027 00:01", "end": "16.09.2027 23:59", "collections": ["promo-her-flow-all"]},
+    {"nr": 20, "name": "Jesienna pielegnacja",          "start": "04.10.2027 00:01", "end": "10.10.2027 23:59", "collections": ["promo-extensions-accessories"], "pending": "dopisac kosmetyki (szampon, odzywka, maska, Heat Protection), gdy Domi je doda; akcesoria 2+2 dzialaja juz teraz"},
+    {"nr": 22, "name": "careMe! -40%",                  "start": "18.10.2027 00:01", "end": "31.10.2027 23:59", "products": ["careme-moisturising-conditioner", "tip-serum"]},
+    {"nr": 24, "name": "Black Week: her flow -25%",     "start": "22.11.2027 00:01", "end": "28.11.2027 23:59", "collections": ["promo-her-flow-all"]},
+    {"nr": 25, "name": "Black Week: extendMe! -40%",    "start": "22.11.2027 00:01", "end": "28.11.2027 23:59", "collections": ["extendme-hair"]},
+    {"nr": 26, "name": "Black Week: akcesoria -50%",    "start": "22.11.2027 00:01", "end": "28.11.2027 23:59", "collections": ["promo-extensions-accessories"]},
+    {"nr": 27, "name": "Cyber Monday 3+1",              "start": "29.11.2027 00:01", "end": "29.11.2027 23:59", "collections": ["her-flow-3-1-tape-in-wefty-keratin"]}
+  ]
+}
