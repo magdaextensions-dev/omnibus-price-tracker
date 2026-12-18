@@ -66,6 +66,8 @@ def desired_ids(calendar, now, resolve_collection, resolve_product):
         mode = "BRAK AKCJI: " + ", ".join(calendar.get("fallback_collections", []))
     for h in calendar.get("always_collections", []):
         ids |= set(resolve_collection(h))
+    for h in calendar.get("always_products", []):
+        ids |= set(resolve_product(h))
     return ids, mode
 
 
