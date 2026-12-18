@@ -1,0 +1,35 @@
+name: Promo Collection
+
+# Co 15 minut ustawia sklad kolekcji PROMOTIONS (menu PROMOCJE) wg promo-collection/calendar.json.
+# Zmienia tylko sklad tej jednej kolekcji, nie dotyka produktow ani cen.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}
+concurrency:
+  group: promo-collection
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r price-campaigns/requirements.txt
+
+      - name: Test calendar logic
+        run: python promo-collection/test_logic.py
+
+      - name: Sync PROMOTIONS collection
+        env:
+          SHOPIFY_STORE_DOMAIN: ${{ secrets.SHOPIFY_STORE_DOMAIN }}
+          SHOPIFY_CLIENT_ID: ${{ secrets.SHOPIFY_CLIENT_ID }}
+          SHOPIFY_CLIENT_SECRET: ${{ secrets.SHOPIFY_CLIENT_SECRET }}
+        run: python promo-collection/sync_promo_collection.py
